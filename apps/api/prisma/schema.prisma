@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ApplicationStatus {
+  DRAFT
+  UPLOAD_PENDING
+  UPLOADED
+  PROCESSING
+  ANALYZED
+  FAILED
+}
+
+model User {
+  id              String        @id @default(cuid())
+  name            String
+  email           String        @unique
+  passwordHash    String
+  targetRole      String?
+  experienceLevel String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  applications    Application[]
+}
+
+model Application {
+  id               String            @id @default(cuid())
+  userId           String
+  status           ApplicationStatus @default(DRAFT)
+  originalFileName String?
+  s3Key            String?
+  s3Url            String?
+  fileSize         Int?
+  mimeType         String?
+  uploadedAt       DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  user             User              @relation(fields: [userId], references: [id])
+  analysis         CvAnalysis?
+  roadmap          Roadmap?
+  recommendations  Recommendation[]
+
+  @@index([userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model CvAnalysis {
+  id           String           @id @default(cuid())
+  applicationId String          @unique
+  summary      String?
+  cvScore      Int?
+  atsScore     Int?
+  roleMatchScore Int?
+  rawJsonS3Key String?
+  strongAreas  Json?
+  weakAreas    Json?
+  resumeFeedback Json?
+  createdAt    DateTime         @default(now())
+  application  Application      @relation(fields: [applicationId], references: [id])
+  extractedSkills ExtractedSkill[]
+  skillGaps    SkillGap[]
+}
+
+model ExtractedSkill {
+  id         String     @id @default(cuid())
+  analysisId String
+  name       String
+  category   String?
+  level      String?
+  confidence Float?
+  analysis   CvAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@index([analysisId])
+}
+
+model SkillGap {
+  id           String     @id @default(cuid())
+  analysisId   String
+  name         String
+  category     String?
+  importance   Int?
+  currentLevel Int?
+  targetLevel  Int?
+  gapScore     Float?
+  recommended  Boolean    @default(false)
+  analysis     CvAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@index([analysisId])
+}
+
+model Roadmap {
+  id            String      @id @default(cuid())
+  applicationId String      @unique
+  title         String
+  summary       String?
+  readinessScore Int?
+  estimatedWeeks Int?
+  createdAt     DateTime    @default(now())
+  application   Application @relation(fields: [applicationId], references: [id])
+  topics        RoadmapTopic[]
+}
+
+model RoadmapTopic {
+  id             String   @id @default(cuid())
+  roadmapId      String
+  title          String
+  category       String?
+  difficulty     String?
+  priority       String?
+  status         String?
+  estimatedHours Int?
+  reason         String?
+  sortOrder      Int?
+  roadmap        Roadmap  @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+
+  @@index([roadmapId])
+}
+
+model Recommendation {
+  id            String      @id @default(cuid())
+  applicationId String
+  topicTitle    String
+  reason        String?
+  score         Float?
+  type          String?
+  createdAt     DateTime    @default(now())
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+}
+
+model WebhookEvent {
+  id             String   @id @default(cuid())
+  source         String
+  eventType      String
+  applicationId  String?
+  signatureValid Boolean  @default(false)
+  payload        Json
+  processed      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([applicationId])
+  @@index([applicationId, source, eventType, createdAt(sort: Desc)])
+}

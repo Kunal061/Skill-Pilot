@@ -1,0 +1,74 @@
+import { Body, Controller, Get, Param, Post, Query, UseGuards, UsePipes } from '@nestjs/common';
+import { ApplicationsService } from './applications.service';
+import { JwtAuthGuard } from '@/common/jwt-auth.guard';
+import { CurrentUser, type AuthenticatedUser } from '@/common/current-user.decorator';
+import { createApplicationSchema, type CreateApplicationDto } from './dto/create-application.dto';
+import { ZodValidationPipe } from '@/common/zod-validation.pipe';
+import {
+  listApplicationsQuerySchema,
+  type ListApplicationsQueryDto,
+} from './dto/list-applications-query.dto';
+import {
+  getProgressQuerySchema,
+  type GetProgressQueryDto,
+} from './dto/get-progress-query.dto';
+
+@Controller('applications')
+@UseGuards(JwtAuthGuard)
+export class ApplicationsController {
+  constructor(private readonly applicationsService: ApplicationsService) {}
+
+  @Post()
+  @UsePipes(new ZodValidationPipe(createApplicationSchema))
+  createApplication(@CurrentUser() user: AuthenticatedUser, @Body() body: CreateApplicationDto) {
+    return this.applicationsService.createApplication(user.id, body);
+  }
+
+  @Get()
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(listApplicationsQuerySchema)) query: ListApplicationsQueryDto,
+  ) {
+    const hasPagination = query.page !== undefined || query.pageSize !== undefined;
+    if (hasPagination) {
+      return this.applicationsService.getUserApplicationsPaginated(user.id, {
+        page: query.page ?? 1,
+        pageSize: query.pageSize ?? 10,
+        status: query.status,
+      });
+    }
+
+    return this.applicationsService.getUserApplications(user.id, query.status);
+  }
+
+  @Get(':id')
+  getById(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.applicationsService.getApplicationSummaryForUser(id, user.id);
+  }
+
+  @Get(':id/analysis')
+  getAnalysis(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.applicationsService.getApplicationAnalysisForUser(id, user.id);
+  }
+
+  @Get(':id/roadmap')
+  getRoadmap(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.applicationsService.getApplicationRoadmapForUser(id, user.id);
+  }
+
+  @Get(':id/recommendations')
+  getRecommendations(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.applicationsService.getApplicationRecommendationsForUser(id, user.id);
+  }
+
+  @Get(':id/progress')
+  getProgress(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(getProgressQuerySchema)) query: GetProgressQueryDto,
+  ) {
+    return this.applicationsService.getApplicationProgressForUser(id, user.id, {
+      includeEvents: query.includeEvents,
+    });
+  }
+}

@@ -1,0 +1,237 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "skillpilot",
+        "options": {}
+      },
+      "id": "1f6f4e94-9a5c-40dc-b238-2c7ec87d2001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1120,
+        -80
+      ],
+      "webhookId": "skillpilot-webhook"
+    },
+    {
+      "parameters": {
+        "bucketName": "gp3",
+        "fileKey": "={{ ($json.body && $json.body.cvS3Key) || $json.cvS3Key }}"
+      },
+      "id": "53f7066a-9547-4c28-b715-4f9d4f84af02",
+      "name": "Download CV from S3",
+      "type": "n8n-nodes-base.awsS3",
+      "typeVersion": 2,
+      "position": [
+        -896,
+        -80
+      ],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "data",
+        "options": {}
+      },
+      "id": "ed56af2f-ef90-4c40-ab8d-a5db87f45ec0",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        -672,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Return ONLY valid JSON (no markdown) with this exact schema keys: {\"summary\":\"\",\"cvScore\":0,\"atsScore\":0,\"roleMatchScore\":0,\"strongAreas\":[],\"weakAreas\":[],\"extractedSkills\":[{\"name\":\"\",\"category\":\"\",\"level\":\"\",\"confidence\":0}],\"skillGaps\":[{\"name\":\"\",\"category\":\"\",\"importance\":0,\"currentLevel\":0,\"targetLevel\":0,\"gapScore\":0,\"recommended\":true}],\"resumeFeedback\":[],\"roadmap\":{\"title\":\"\",\"summary\":\"\",\"readinessScore\":0,\"estimatedWeeks\":0,\"topics\":[{\"title\":\"\",\"category\":\"\",\"difficulty\":\"\",\"priority\":\"\",\"status\":\"available\",\"estimatedHours\":0,\"reason\":\"\",\"sortOrder\":1}]},\"recommendation\":{\"topicTitle\":\"\",\"reason\":\"\",\"score\":0,\"type\":\"NEXT_TOPIC\"}}. Analyze for target role: {{ (($('Webhook').item.json.body && $('Webhook').item.json.body.targetRole) || $('Webhook').item.json.targetRole || 'Full-Stack Developer') }}."
+            }
+          ]
+        }
+      },
+      "id": "47aabf90-4709-4af0-9c79-52bea901cfc2",
+      "name": "Using AI Analysis & Rating",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        -448,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-nano",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-nano"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "0e20fde9-69ea-4690-be1f-1383b3f43f92",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -560,
+        128
+      ],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "jsCode": "const trigger = $items('Webhook', 0, 0)[0].json;\nconst body = trigger.body || trigger;\nconst aiOutput =\n  $json.text ??\n  $json.output ??\n  $json.response ??\n  $json.message?.content ??\n  $json.data?.text ??\n  '';\n\nfunction parseAnalysis(value) {\n  if (!value) return null;\n\n  if (typeof value === 'object' && !Array.isArray(value)) {\n    return value;\n  }\n\n  if (typeof value !== 'string') {\n    return null;\n  }\n\n  const raw = value.trim();\n  if (!raw) {\n    return null;\n  }\n\n  const candidates = [];\n  candidates.push(raw);\n  candidates.push(raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim());\n  const firstBrace = raw.indexOf('{');\n  const lastBrace = raw.lastIndexOf('}');\n  if (firstBrace !== -1 && lastBrace > firstBrace) {\n    candidates.push(raw.slice(firstBrace, lastBrace + 1));\n  }\n\n  for (const candidate of candidates) {\n    if (!candidate) continue;\n    try {\n      const parsed = JSON.parse(candidate);\n      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {\n        return parsed;\n      }\n    } catch {\n      // keep trying\n    }\n  }\n\n  return null;\n}\n\nlet payload;\nconst analysis = parseAnalysis(aiOutput);\n\nif (analysis) {\n  payload = {\n    applicationId: body.applicationId,\n    userId: body.userId,\n    status: 'success',\n    analysis,\n  };\n} else if (typeof aiOutput === 'string' && aiOutput.trim()) {\n  payload = {\n    applicationId: body.applicationId,\n    userId: body.userId,\n    status: 'success',\n    analysis: {\n      summary: aiOutput.trim().slice(0, 4000),\n      extractedSkills: [],\n      skillGaps: [],\n      resumeFeedback: ['Model output was non-JSON. Stored raw summary fallback.'],\n    },\n  };\n} else {\n  payload = {\n    applicationId: body.applicationId,\n    userId: body.userId,\n    status: 'failure',\n    error: 'AI output was empty or unreadable',\n  };\n}\n\nconst callbackUrl = body.callbackUrl;\nif (!callbackUrl) {\n  throw new Error('callbackUrl is missing in webhook payload');\n}\n\nconst payloadRaw = JSON.stringify(payload);\n\nreturn [{\n  json: {\n    callbackUrl,\n    payload,\n    payloadRaw,\n  },\n}];"
+      },
+      "id": "38af5cc1-8eaa-41f3-9bb9-32eec777f7ea",
+      "name": "Prepare Callback Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.payloadRaw }}",
+        "dataPropertyName": "signature",
+        "secret": "yyfuEMvTjWglYj2lJlahEwV1nvStlBaVyeo0RTL2uU0=",
+        "encoding": "hex"
+      },
+      "id": "0f4fe304-233b-4f6d-af9a-8680782ad943",
+      "name": "Sign Callback (HMAC)",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        16,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.callbackUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-n8n-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}",
+        "options": {}
+      },
+      "id": "f3484431-9711-4b21-8a14-8d1e6af9b9e5",
+      "name": "Send Callback to SkillPilot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        256,
+        -80
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Download CV from S3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CV from S3": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Using AI Analysis & Rating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Using AI Analysis & Rating": {
+      "main": [
+        [
+          {
+            "node": "Prepare Callback Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Using AI Analysis & Rating",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Callback Payload": {
+      "main": [
+        [
+          {
+            "node": "Sign Callback (HMAC)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Callback (HMAC)": {
+      "main": [
+        [
+          {
+            "node": "Send Callback to SkillPilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "skillpilot-stable"
+  }
+}

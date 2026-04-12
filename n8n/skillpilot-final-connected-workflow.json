@@ -1,0 +1,597 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "skillpilot",
+        "options": {}
+      },
+      "id": "n1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1400,
+        -80
+      ],
+      "webhookId": "skillpilot-final-connected"
+    },
+    {
+      "parameters": {
+        "jsCode": "const trigger = $json.body || $json;\nif (!trigger.progressCallbackUrl || !trigger.applicationId || !trigger.userId) return [];\nconst p = {\n  applicationId: trigger.applicationId,\n  userId: trigger.userId,\n  stage: 'DOWNLOADING_CV',\n  status: 'processing',\n  percent: 25,\n  message: 'Downloading CV from S3',\n  timestamp: new Date().toISOString(),\n};\nreturn [{ json: { ...trigger, progressCallbackUrl: trigger.progressCallbackUrl, progressPayload: p, progressPayloadRaw: JSON.stringify(p) } }];"
+      },
+      "id": "n2",
+      "name": "Build Progress DOWNLOADING_CV",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1180,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.progressPayloadRaw }}",
+        "dataPropertyName": "signature",
+        "secret": "yyfuEMvTjWglYj2lJlahEwV1nvStlBaVyeo0RTL2uU0=",
+        "encoding": "hex"
+      },
+      "id": "n3",
+      "name": "Sign Progress DOWNLOADING_CV",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        -960,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.progressCallbackUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-n8n-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.progressPayload }}",
+        "options": {}
+      },
+      "id": "n4",
+      "name": "Send Progress DOWNLOADING_CV",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -740,
+        -80
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "bucketName": "gp3",
+        "fileKey": "={{ $json.cvS3Key }}"
+      },
+      "id": "n5",
+      "name": "Download CV from S3",
+      "type": "n8n-nodes-base.awsS3",
+      "typeVersion": 2,
+      "position": [
+        -520,
+        -80
+      ],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "jsCode": "if (!$json.progressCallbackUrl || !$json.applicationId || !$json.userId) return [];\nconst p = {\n  applicationId: $json.applicationId,\n  userId: $json.userId,\n  stage: 'EXTRACTING_TEXT',\n  status: 'processing',\n  percent: 40,\n  message: 'Extracting text from PDF',\n  timestamp: new Date().toISOString(),\n};\nreturn [{ json: { ...$json, progressPayload: p, progressPayloadRaw: JSON.stringify(p) }, binary: $binary }];"
+      },
+      "id": "n6",
+      "name": "Build Progress EXTRACTING_TEXT",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -300,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.progressPayloadRaw }}",
+        "dataPropertyName": "signature",
+        "secret": "yyfuEMvTjWglYj2lJlahEwV1nvStlBaVyeo0RTL2uU0=",
+        "encoding": "hex"
+      },
+      "id": "n7",
+      "name": "Sign Progress EXTRACTING_TEXT",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.progressCallbackUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-n8n-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.progressPayload }}",
+        "options": {}
+      },
+      "id": "n8",
+      "name": "Send Progress EXTRACTING_TEXT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        140,
+        -80
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "data",
+        "options": {}
+      },
+      "id": "n9",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        360,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "if (!$json.progressCallbackUrl || !$json.applicationId || !$json.userId) return [];\nconst p = {\n  applicationId: $json.applicationId,\n  userId: $json.userId,\n  stage: 'RUNNING_AI',\n  status: 'processing',\n  percent: 65,\n  message: 'Running AI analysis',\n  timestamp: new Date().toISOString(),\n};\nreturn [{ json: { ...$json, progressPayload: p, progressPayloadRaw: JSON.stringify(p) } }];"
+      },
+      "id": "n10",
+      "name": "Build Progress RUNNING_AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        580,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.progressPayloadRaw }}",
+        "dataPropertyName": "signature",
+        "secret": "yyfuEMvTjWglYj2lJlahEwV1nvStlBaVyeo0RTL2uU0=",
+        "encoding": "hex"
+      },
+      "id": "n11",
+      "name": "Sign Progress RUNNING_AI",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.progressCallbackUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-n8n-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.progressPayload }}",
+        "options": {}
+      },
+      "id": "n12",
+      "name": "Send Progress RUNNING_AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1020,
+        -80
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Return ONLY valid JSON (no markdown) with this exact schema keys: {\"summary\":\"\",\"cvScore\":0,\"atsScore\":0,\"roleMatchScore\":0,\"strongAreas\":[],\"weakAreas\":[],\"extractedSkills\":[{\"name\":\"\",\"category\":\"\",\"level\":\"\",\"confidence\":0}],\"skillGaps\":[{\"name\":\"\",\"category\":\"\",\"importance\":0,\"currentLevel\":0,\"targetLevel\":0,\"gapScore\":0,\"recommended\":true}],\"resumeFeedback\":[],\"roadmap\":{\"title\":\"\",\"summary\":\"\",\"readinessScore\":0,\"estimatedWeeks\":0,\"topics\":[{\"title\":\"\",\"category\":\"\",\"difficulty\":\"\",\"priority\":\"\",\"status\":\"available\",\"estimatedHours\":0,\"reason\":\"\",\"sortOrder\":1}]},\"recommendation\":{\"topicTitle\":\"\",\"reason\":\"\",\"score\":0,\"type\":\"NEXT_TOPIC\"}}. Analyze for target role: {{ $json.targetRole || 'Full-Stack Developer' }}."
+            }
+          ]
+        }
+      },
+      "id": "n13",
+      "name": "Using AI Analysis & Rating",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1240,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-nano",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-nano"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "n14",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1260,
+        140
+      ],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiOutput =\n  $json.text ??\n  $json.output ??\n  $json.response ??\n  $json.message?.content ??\n  $json.data?.text ??\n  '';\n\nfunction parseAnalysis(value) {\n  if (!value) return null;\n  if (typeof value === 'object' && !Array.isArray(value)) return value;\n  if (typeof value !== 'string') return null;\n  const raw = value.trim();\n  if (!raw) return null;\n  const candidates = [];\n  candidates.push(raw);\n  candidates.push(raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/i, '').trim());\n  const firstBrace = raw.indexOf('{');\n  const lastBrace = raw.lastIndexOf('}');\n  if (firstBrace !== -1 && lastBrace > firstBrace) {\n    candidates.push(raw.slice(firstBrace, lastBrace + 1));\n  }\n  for (const candidate of candidates) {\n    if (!candidate) continue;\n    try {\n      const parsed = JSON.parse(candidate);\n      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;\n    } catch {}\n  }\n  return null;\n}\n\nlet callbackPayload;\nconst analysis = parseAnalysis(aiOutput);\nif (analysis) {\n  callbackPayload = {\n    applicationId: $json.applicationId,\n    userId: $json.userId,\n    status: 'success',\n    analysis,\n  };\n} else if (typeof aiOutput === 'string' && aiOutput.trim()) {\n  callbackPayload = {\n    applicationId: $json.applicationId,\n    userId: $json.userId,\n    status: 'success',\n    analysis: {\n      summary: aiOutput.trim().slice(0, 4000),\n      extractedSkills: [],\n      skillGaps: [],\n      resumeFeedback: ['Model output was non-JSON. Stored raw summary fallback.'],\n    },\n  };\n} else {\n  callbackPayload = {\n    applicationId: $json.applicationId,\n    userId: $json.userId,\n    status: 'failure',\n    error: 'AI output was empty or unreadable',\n  };\n}\n\nconst p = {\n  applicationId: $json.applicationId,\n  userId: $json.userId,\n  stage: 'SENDING_CALLBACK',\n  status: 'processing',\n  percent: 90,\n  message: 'Sending analysis back to SkillPilot',\n  timestamp: new Date().toISOString(),\n};\n\nreturn [{\n  json: {\n    ...$json,\n    callbackPayload,\n    callbackPayloadRaw: JSON.stringify(callbackPayload),\n    progressPayload: p,\n    progressPayloadRaw: JSON.stringify(p),\n  },\n}];"
+      },
+      "id": "n15",
+      "name": "Prepare Callback + Progress",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.progressPayloadRaw }}",
+        "dataPropertyName": "progressSignature",
+        "secret": "yyfuEMvTjWglYj2lJlahEwV1nvStlBaVyeo0RTL2uU0=",
+        "encoding": "hex"
+      },
+      "id": "n16",
+      "name": "Sign Progress SENDING_CALLBACK",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.progressCallbackUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-n8n-signature",
+              "value": "={{ $json.progressSignature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.progressPayload }}",
+        "options": {}
+      },
+      "id": "n17",
+      "name": "Send Progress SENDING_CALLBACK",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        -80
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.callbackPayloadRaw }}",
+        "dataPropertyName": "callbackSignature",
+        "secret": "yyfuEMvTjWglYj2lJlahEwV1nvStlBaVyeo0RTL2uU0=",
+        "encoding": "hex"
+      },
+      "id": "n18",
+      "name": "Sign Callback (HMAC)",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        2140,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.callbackUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-n8n-signature",
+              "value": "={{ $json.callbackSignature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.callbackPayload }}",
+        "options": {}
+      },
+      "id": "n19",
+      "name": "Send Callback to SkillPilot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2360,
+        -80
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Progress DOWNLOADING_CV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Progress DOWNLOADING_CV": {
+      "main": [
+        [
+          {
+            "node": "Sign Progress DOWNLOADING_CV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Progress DOWNLOADING_CV": {
+      "main": [
+        [
+          {
+            "node": "Send Progress DOWNLOADING_CV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Progress DOWNLOADING_CV": {
+      "main": [
+        [
+          {
+            "node": "Download CV from S3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CV from S3": {
+      "main": [
+        [
+          {
+            "node": "Build Progress EXTRACTING_TEXT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Progress EXTRACTING_TEXT": {
+      "main": [
+        [
+          {
+            "node": "Sign Progress EXTRACTING_TEXT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Progress EXTRACTING_TEXT": {
+      "main": [
+        [
+          {
+            "node": "Send Progress EXTRACTING_TEXT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Progress EXTRACTING_TEXT": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Build Progress RUNNING_AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Progress RUNNING_AI": {
+      "main": [
+        [
+          {
+            "node": "Sign Progress RUNNING_AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Progress RUNNING_AI": {
+      "main": [
+        [
+          {
+            "node": "Send Progress RUNNING_AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Progress RUNNING_AI": {
+      "main": [
+        [
+          {
+            "node": "Using AI Analysis & Rating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Using AI Analysis & Rating",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Using AI Analysis & Rating": {
+      "main": [
+        [
+          {
+            "node": "Prepare Callback + Progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Callback + Progress": {
+      "main": [
+        [
+          {
+            "node": "Sign Progress SENDING_CALLBACK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Progress SENDING_CALLBACK": {
+      "main": [
+        [
+          {
+            "node": "Send Progress SENDING_CALLBACK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Progress SENDING_CALLBACK": {
+      "main": [
+        [
+          {
+            "node": "Sign Callback (HMAC)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Callback (HMAC)": {
+      "main": [
+        [
+          {
+            "node": "Send Callback to SkillPilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "skillpilot-final-connected"
+  }
+}

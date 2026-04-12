@@ -1,0 +1,49 @@
+{
+  "applicationId": "app_123",
+  "userId": "user_123",
+  "status": "success",
+  "analysis": {
+    "summary": "Candidate has strong frontend skills but gaps in backend infrastructure and testing.",
+    "cvScore": 78,
+    "atsScore": 74,
+    "roleMatchScore": 69,
+    "strongAreas": ["HTML", "CSS", "React"],
+    "weakAreas": ["PostgreSQL", "Docker", "Testing"],
+    "extractedSkills": [
+      { "name": "HTML", "category": "frontend", "level": "advanced", "confidence": 0.98 },
+      { "name": "CSS", "category": "frontend", "level": "advanced", "confidence": 0.96 }
+    ],
+    "skillGaps": [
+      { "name": "TypeScript", "category": "frontend", "importance": 9, "currentLevel": 2, "targetLevel": 7, "gapScore": 8.4, "recommended": true }
+    ],
+    "resumeFeedback": [
+      "Add measurable achievements.",
+      "Include backend project impact.",
+      "Highlight deployment and testing experience."
+    ],
+    "roadmap": {
+      "title": "Full-Stack Career Recovery Plan",
+      "summary": "Focus on backend, database, and deployment fundamentals.",
+      "readinessScore": 52,
+      "estimatedWeeks": 12,
+      "topics": [
+        {
+          "title": "TypeScript Fundamentals",
+          "category": "frontend",
+          "difficulty": "beginner",
+          "priority": "high",
+          "status": "available",
+          "estimatedHours": 8,
+          "reason": "Improves code quality and is expected in modern full-stack roles.",
+          "sortOrder": 1
+        }
+      ]
+    },
+    "recommendation": {
+      "topicTitle": "PostgreSQL Basics and Joins",
+      "reason": "Highest skill gap and critical for backend progression.",
+      "score": 9.4,
+      "type": "NEXT_TOPIC"
+    }
+  }
+}

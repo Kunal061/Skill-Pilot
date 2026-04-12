@@ -1,0 +1,6 @@
+{
+  "applicationId": "app_123",
+  "userId": "user_123",
+  "status": "failure",
+  "error": "PDF extraction failed"
+}

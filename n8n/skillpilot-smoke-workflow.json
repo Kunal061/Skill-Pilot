@@ -1,0 +1,121 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "skillpilot",
+        "options": {}
+      },
+      "id": "833f14d6-d2eb-4cc8-a312-b229f4c76245",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -560,
+        -80
+      ],
+      "webhookId": "skillpilot-smoke-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const trigger = $json.body || $json;\nconst callbackUrl = trigger.callbackUrl;\n\nif (!callbackUrl) {\n  throw new Error('callbackUrl is missing in webhook payload');\n}\n\nconst payload = {\n  applicationId: trigger.applicationId,\n  userId: trigger.userId,\n  status: 'success',\n  analysis: {\n    summary: 'Smoke workflow callback from n8n is working.',\n    cvScore: 70,\n    atsScore: 68,\n    roleMatchScore: 66,\n    strongAreas: ['Communication'],\n    weakAreas: ['System Design'],\n    extractedSkills: [\n      { name: 'JavaScript', category: 'frontend', level: 'intermediate', confidence: 0.9 }\n    ],\n    skillGaps: [\n      { name: 'TypeScript', category: 'frontend', importance: 8, currentLevel: 2, targetLevel: 7, gapScore: 8.0, recommended: true }\n    ],\n    resumeFeedback: ['Add quantified achievements'],\n    roadmap: {\n      title: 'Smoke Test Roadmap',\n      summary: 'This confirms callback persistence path.',\n      readinessScore: 50,\n      estimatedWeeks: 4,\n      topics: [\n        {\n          title: 'TypeScript Basics',\n          category: 'frontend',\n          difficulty: 'beginner',\n          priority: 'high',\n          status: 'available',\n          estimatedHours: 6,\n          reason: 'High-priority skill gap',\n          sortOrder: 1\n        }\n      ]\n    },\n    recommendation: {\n      topicTitle: 'TypeScript Basics',\n      reason: 'Highest immediate ROI',\n      score: 9.0,\n      type: 'NEXT_TOPIC'\n    }\n  }\n};\n\nreturn [{\n  json: {\n    callbackUrl,\n    payload,\n    payloadRaw: JSON.stringify(payload),\n  }\n}];"
+      },
+      "id": "0871af80-53f4-4ce4-baf7-1231884e8dad",
+      "name": "Build Mock Callback Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -320,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.payloadRaw }}",
+        "dataPropertyName": "signature",
+        "secret": "yyfuEMvTjWglYj2lJlahEwV1nvStlBaVyeo0RTL2uU0=",
+        "encoding": "hex"
+      },
+      "id": "a6666884-3679-4b26-ba58-df05f9a7f6c7",
+      "name": "Sign Callback (HMAC)",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.callbackUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-n8n-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}",
+        "options": {}
+      },
+      "id": "3b282805-88b2-4ee7-bb8b-bf3cce95dcea",
+      "name": "Send Callback to SkillPilot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        128,
+        -80
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Mock Callback Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Mock Callback Payload": {
+      "main": [
+        [
+          {
+            "node": "Sign Callback (HMAC)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Callback (HMAC)": {
+      "main": [
+        [
+          {
+            "node": "Send Callback to SkillPilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "skillpilot-smoke"
+  }
+}
