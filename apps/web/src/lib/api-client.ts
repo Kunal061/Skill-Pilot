@@ -84,6 +84,11 @@ export const apiClient = {
     return data;
   },
 
+  async listApplicationSkills(params: { q?: string; limit?: number }) {
+    const { data } = await api.get<string[]>('/applications/skills', { params });
+    return data;
+  },
+
   async presignUpload(payload: { applicationId: string; fileName: string; mimeType: string }) {
     const { data } = await api.post<{ uploadUrl: string; s3Key: string; publicUrl: string }>('/uploads/presign', payload);
     return data;

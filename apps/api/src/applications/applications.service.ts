@@ -51,20 +51,20 @@ export class ApplicationsService {
     };
   }
 
-  async getUserApplications(userId: string, status?: ApplicationStatus) {
+  async getUserApplications(userId: string, params?: { status?: ApplicationStatus; skill?: string }) {
     return this.prisma.application.findMany({
-      where: this.buildUserApplicationsWhere(userId, status),
+      where: this.buildUserApplicationsWhere(userId, params?.status, params?.skill),
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
   }
 
   async getUserApplicationsPaginated(
     userId: string,
-    params: { page: number; pageSize: number; status?: ApplicationStatus },
+    params: { page: number; pageSize: number; status?: ApplicationStatus; skill?: string },
   ) {
     const page = Math.max(1, params.page);
     const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, params.pageSize || DEFAULT_PAGE_SIZE));
-    const where = this.buildUserApplicationsWhere(userId, params.status);
+    const where = this.buildUserApplicationsWhere(userId, params.status, params.skill);
 
     const [total, items] = await this.prisma.$transaction([
       this.prisma.application.count({ where }),
@@ -306,15 +306,66 @@ export class ApplicationsService {
     };
   }
 
-  private buildUserApplicationsWhere(userId: string, status?: ApplicationStatus): Prisma.ApplicationWhereInput {
-    if (!status) {
-      return { userId };
+  private buildUserApplicationsWhere(
+    userId: string,
+    status?: ApplicationStatus,
+    skill?: string,
+  ): Prisma.ApplicationWhereInput {
+    const where: Prisma.ApplicationWhereInput = {
+      userId,
+    };
+
+    if (status) {
+      where.status = status;
     }
 
-    return {
-      userId,
-      status,
-    };
+    if (skill) {
+      where.analysis = {
+        extractedSkills: {
+          some: {
+            name: {
+              contains: skill,
+              mode: 'insensitive',
+            },
+          },
+        },
+      };
+    }
+
+    return where;
+  }
+
+  async listSkillNamesForUser(userId: string, params?: { q?: string; limit?: number }) {
+    const limit = Math.min(50, Math.max(1, params?.limit ?? 10));
+    const q = params?.q;
+
+    const skills = await this.prisma.extractedSkill.findMany({
+      where: {
+        analysis: {
+          application: {
+            userId,
+          },
+        },
+        ...(q
+          ? {
+              name: {
+                contains: q,
+                mode: 'insensitive',
+              },
+            }
+          : {}),
+      },
+      select: {
+        name: true,
+      },
+      distinct: ['name'],
+      orderBy: {
+        name: 'asc',
+      },
+      take: limit,
+    });
+
+    return skills.map((skill) => skill.name);
   }
 
   private normalizeProgressEvent(eventType: string, payload: Prisma.JsonValue, createdAt: Date): ProgressEvent | null {

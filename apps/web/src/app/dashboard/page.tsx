@@ -1,15 +1,16 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, ChartNoAxesCombined, Clock4, Filter, Sparkles, Workflow } from 'lucide-react';
+import { ArrowRight, ChartNoAxesCombined, Clock4, Filter, Search, Sparkles, Workflow } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import type { Application, ApplicationStatus } from '@/types';
 
@@ -76,13 +77,37 @@ export default function DashboardPage() {
     return Math.floor(rawPage);
   }, [searchParams]);
 
+  const activeSkill = useMemo(() => {
+    const raw = searchParams.get('skill');
+    return raw ? raw.trim() : '';
+  }, [searchParams]);
+
+  const [skillDraft, setSkillDraft] = useState(activeSkill);
+  const [debouncedSkillDraft, setDebouncedSkillDraft] = useState(activeSkill);
+
+  useEffect(() => {
+    setSkillDraft(activeSkill);
+    setDebouncedSkillDraft(activeSkill);
+  }, [activeSkill]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      setDebouncedSkillDraft(skillDraft);
+    }, 350);
+
+    return () => {
+      window.clearTimeout(handle);
+    };
+  }, [skillDraft]);
+
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['applications-paginated', activeFilter, currentPage],
+    queryKey: ['applications-paginated', activeFilter, currentPage, activeSkill],
     queryFn: () =>
       apiClient.listApplicationsPaginated({
         page: currentPage,
         pageSize: PAGE_SIZE,
         status: activeFilter === 'ALL' ? undefined : activeFilter,
+        skill: activeSkill ? activeSkill : undefined,
       }),
   });
 
@@ -92,47 +117,70 @@ export default function DashboardPage() {
   const pageRangeStart = totalApplications ? (currentPage - 1) * PAGE_SIZE + 1 : 0;
   const pageRangeEnd = totalApplications ? Math.min(totalApplications, (currentPage - 1) * PAGE_SIZE + applications.length) : 0;
 
-  const stats = useMemo(() => {
-    const processing = applications.filter((item) => item.status === 'PROCESSING').length;
-    const analyzed = applications.filter((item) => item.status === 'ANALYZED').length;
-    const completionRate = applications.length ? Math.round((analyzed / applications.length) * 100) : 0;
-
-    return {
-      processing,
-      analyzed,
-      completionRate,
-    };
-  }, [applications]);
+  const processing = applications.filter((item) => item.status === 'PROCESSING').length;
+  const analyzed = applications.filter((item) => item.status === 'ANALYZED').length;
+  const completionRate = applications.length ? Math.round((analyzed / applications.length) * 100) : 0;
+  const stats = { processing, analyzed, completionRate };
 
   const visiblePages = useMemo(() => getVisiblePages(currentPage, totalPages), [currentPage, totalPages]);
 
-  const updateQueryState = (nextPage: number, nextFilter: DashboardFilter = activeFilter) => {
-    const params = new URLSearchParams(searchParams.toString());
+  const updateQueryState = useCallback(
+    (nextPage: number, nextFilter: DashboardFilter = activeFilter, nextSkill: string = activeSkill) => {
+      const params = new URLSearchParams(searchParams.toString());
 
-    if (nextFilter === 'ALL') {
-      params.delete('status');
-    } else {
-      params.set('status', nextFilter);
+      if (nextFilter === 'ALL') {
+        params.delete('status');
+      } else {
+        params.set('status', nextFilter);
+      }
+
+      const normalizedSkill = nextSkill.trim();
+      if (!normalizedSkill) {
+        params.delete('skill');
+      } else {
+        params.set('skill', normalizedSkill);
+      }
+
+      if (nextPage <= 1) {
+        params.delete('page');
+      } else {
+        params.set('page', String(nextPage));
+      }
+
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [activeFilter, activeSkill, pathname, router, searchParams],
+  );
+
+  useEffect(() => {
+    const normalized = debouncedSkillDraft.trim();
+    if (normalized === activeSkill) {
+      return;
     }
 
-    if (nextPage <= 1) {
-      params.delete('page');
-    } else {
-      params.set('page', String(nextPage));
-    }
-
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
+    updateQueryState(1, activeFilter, normalized);
+  }, [activeFilter, activeSkill, debouncedSkillDraft, updateQueryState]);
 
   const onFilterChange = (nextFilter: DashboardFilter) => {
-    updateQueryState(1, nextFilter);
+    updateQueryState(1, nextFilter, activeSkill);
   };
 
   const onPageChange = (nextPage: number) => {
     const boundedPage = Math.min(Math.max(1, nextPage), totalPages);
-    updateQueryState(boundedPage);
+    updateQueryState(boundedPage, activeFilter, activeSkill);
   };
+
+  const skillSuggestionsQuery = useQuery({
+    queryKey: ['application-skill-suggestions', debouncedSkillDraft],
+    queryFn: () => apiClient.listApplicationSkills({ q: debouncedSkillDraft.trim(), limit: 12 }),
+    enabled: debouncedSkillDraft.trim().length >= 2,
+    staleTime: 30_000,
+  });
+
+  const skillSuggestions = skillSuggestionsQuery.data ?? [];
+  const activeFilterLabel = activeFilter === 'ALL' ? 'All' : statusMeta[activeFilter].title;
+  const activeFilterSummary = activeSkill ? `${activeFilterLabel} + Skill: ${activeSkill}` : activeFilterLabel;
 
   return (
     <div className="space-y-6">
@@ -190,25 +238,58 @@ export default function DashboardPage() {
         <MetricCard icon={Workflow} label="Total Pipelines" value={totalApplications} tone="sky" />
         <MetricCard icon={Clock4} label="Running (This Page)" value={stats.processing} tone="amber" />
         <MetricCard icon={ChartNoAxesCombined} label="Analyzed (This Page)" value={stats.analyzed} tone="emerald" />
-        <MetricCard icon={Filter} label="Active Filter" value={activeFilter === 'ALL' ? 'All' : statusMeta[activeFilter].title} tone="cyan" />
+        <MetricCard icon={Filter} label="Active Filter" value={activeFilterSummary} tone="cyan" />
       </section>
 
       <Card className="border-border/70 bg-white/80">
-        <CardContent className="flex flex-wrap items-center gap-2 pt-6">
-          {filterOptions.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => onFilterChange(option.value)}
-              className={
-                activeFilter === option.value
-                  ? 'rounded-full border border-primary/20 bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-md'
-                  : 'rounded-full border border-border/70 bg-white px-4 py-2 text-xs font-semibold text-muted-foreground transition hover:border-primary/30 hover:text-foreground'
-              }
+        <CardContent className="space-y-3 pt-6">
+          <div className="flex flex-wrap items-center gap-2">
+            {filterOptions.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => onFilterChange(option.value)}
+                className={
+                  activeFilter === option.value
+                    ? 'rounded-full border border-primary/20 bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-md'
+                    : 'rounded-full border border-border/70 bg-white px-4 py-2 text-xs font-semibold text-muted-foreground transition hover:border-primary/30 hover:text-foreground'
+                }
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[240px] flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="bg-white pl-9"
+                placeholder="Search CVs by extracted skill…"
+                value={skillDraft}
+                onChange={(event) => setSkillDraft(event.target.value)}
+                list="skill-suggestions"
+                aria-label="Search applications by extracted skill"
+              />
+              <datalist id="skill-suggestions">
+                {skillSuggestions.map((skill) => (
+                  <option key={skill} value={skill} />
+                ))}
+              </datalist>
+            </div>
+
+            <Button
+              variant="outline"
+              className="bg-white"
+              onClick={() => {
+                setSkillDraft('');
+                updateQueryState(1, activeFilter, '');
+              }}
+              disabled={!skillDraft.trim()}
             >
-              {option.label}
-            </button>
-          ))}
+              Clear
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -294,6 +375,11 @@ export default function DashboardPage() {
                           </div>
                           <div className="flex items-center gap-3">
                             <StatusBadge status={application.status} />
+                            {application.s3Url ? (
+                              <Button asChild variant="outline">
+                                <Link href={`/dashboard/applications/${application.id}/cv`}>View CV</Link>
+                              </Button>
+                            ) : null}
                             <Button asChild variant="outline">
                               <Link href={`/dashboard/applications/${application.id}`}>Open</Link>
                             </Button>
@@ -358,6 +444,11 @@ function ApplicationCard({ application }: { application: Application }) {
         </div>
         <div className="flex items-center gap-3">
           <StatusBadge status={application.status} />
+          {application.s3Url ? (
+            <Button asChild variant="outline" className="bg-white">
+              <Link href={`/dashboard/applications/${application.id}/cv`}>View CV</Link>
+            </Button>
+          ) : null}
           <Button asChild variant="outline" className="bg-white">
             <Link href={`/dashboard/applications/${application.id}`}>Open</Link>
           </Button>
@@ -375,7 +466,7 @@ function getVisiblePages(currentPage: number, totalPages: number) {
 
   const half = Math.floor(windowSize / 2);
   let start = Math.max(1, currentPage - half);
-  let end = Math.min(totalPages, start + windowSize - 1);
+  const end = Math.min(totalPages, start + windowSize - 1);
 
   if (end - start + 1 < windowSize) {
     start = Math.max(1, end - windowSize + 1);

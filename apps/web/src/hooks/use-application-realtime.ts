@@ -21,9 +21,12 @@ export function useApplicationRealtime(id: string) {
     },
   });
 
+  const currentStatus = applicationQuery.data?.status;
+  const currentUpdatedAt = applicationQuery.data?.updatedAt;
   const shouldPoll =
     Boolean(id) &&
-    shouldPollApplication(applicationQuery.data?.status, applicationQuery.data?.updatedAt);
+    Boolean(currentStatus) &&
+    shouldPollApplication(currentStatus, currentUpdatedAt);
 
   const progressQuery = useQuery({
     queryKey: ['application-progress', id, 'compact'],

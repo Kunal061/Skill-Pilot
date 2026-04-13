@@ -6,8 +6,10 @@ import { apiClient } from '@/lib/api-client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ApplicationTabs } from '@/components/dashboard/application-tabs';
 import { AnalysisProgressTracker } from '@/components/dashboard/analysis-progress-tracker';
-import { isApplicationRunning } from '@/lib/application-status';
+import { isApplicationRunning, shouldPollForResult } from '@/lib/application-status';
 import { useApplicationRealtime } from '@/hooks/use-application-realtime';
+
+const RESULT_POLL_INTERVAL_MS = 4_000;
 
 export default function RoadmapPage() {
   const params = useParams<{ id: string }>();
@@ -19,6 +21,11 @@ export default function RoadmapPage() {
     queryKey: ['roadmap', id],
     queryFn: () => apiClient.getRoadmap(id),
     enabled: Boolean(id),
+    refetchInterval: (query) => {
+      const status = application?.status;
+      const shouldRefreshWhilePending = !query.state.data && shouldPollForResult(status, application?.updatedAt);
+      return shouldRefreshWhilePending ? RESULT_POLL_INTERVAL_MS : false;
+    },
   });
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading roadmap...</p>;
@@ -54,7 +61,7 @@ export default function RoadmapPage() {
       </Card>
 
       <div className="space-y-4">
-        {data.topics
+        {[...data.topics]
           .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
           .map((topic) => (
             <Card key={topic.id}>

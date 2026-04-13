@@ -2,23 +2,33 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
+import { useState } from 'react';
 import { apiClient } from '@/lib/api-client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ApplicationTabs } from '@/components/dashboard/application-tabs';
 import { AnalysisProgressTracker } from '@/components/dashboard/analysis-progress-tracker';
-import { isApplicationRunning } from '@/lib/application-status';
+import { isApplicationRunning, shouldPollForResult } from '@/lib/application-status';
 import { useApplicationRealtime } from '@/hooks/use-application-realtime';
+import { Input } from '@/components/ui/input';
+
+const RESULT_POLL_INTERVAL_MS = 4_000;
 
 export default function AnalysisPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
 
   const { application, progressData } = useApplicationRealtime(id);
+  const [skillQuery, setSkillQuery] = useState('');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['analysis', id],
     queryFn: () => apiClient.getAnalysis(id),
     enabled: Boolean(id),
+    refetchInterval: (query) => {
+      const status = application?.status;
+      const shouldRefreshWhilePending = !query.state.data && shouldPollForResult(status, application?.updatedAt);
+      return shouldRefreshWhilePending ? RESULT_POLL_INTERVAL_MS : false;
+    },
   });
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading analysis...</p>;
@@ -37,6 +47,17 @@ export default function AnalysisPage() {
 
     return <p className="text-sm text-destructive">Analysis not available yet.</p>;
   }
+
+  const query = skillQuery.trim().toLowerCase();
+  const filteredSkills = query
+    ? data.extractedSkills.filter((skill) => {
+        const haystack = [skill.name, skill.category, skill.level]
+          .filter((value): value is string => Boolean(value))
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(query);
+      })
+    : data.extractedSkills;
 
   return (
     <div className="space-y-6">
@@ -61,15 +82,31 @@ export default function AnalysisPage() {
             <CardTitle>Extracted Skills</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-2 text-sm">
-              {data.extractedSkills.map((skill) => (
-                <li key={skill.id} className="rounded-md bg-muted p-2">
-                  <span className="font-medium">{skill.name}</span>
-                  {skill.level ? <span className="text-muted-foreground"> · {skill.level}</span> : null}
-                  {skill.category ? <span className="text-muted-foreground"> · {skill.category}</span> : null}
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-3">
+              <Input
+                placeholder="Search skills…"
+                value={skillQuery}
+                onChange={(event) => setSkillQuery(event.target.value)}
+                aria-label="Search extracted skills"
+              />
+              <p className="text-xs text-muted-foreground">
+                Showing {filteredSkills.length} of {data.extractedSkills.length}
+              </p>
+
+              {filteredSkills.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No skills found.</p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {filteredSkills.map((skill) => (
+                    <li key={skill.id} className="rounded-md bg-muted p-2">
+                      <span className="font-medium">{skill.name}</span>
+                      {skill.level ? <span className="text-muted-foreground"> · {skill.level}</span> : null}
+                      {skill.category ? <span className="text-muted-foreground"> · {skill.category}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </CardContent>
         </Card>
 

@@ -6,8 +6,10 @@ import { apiClient } from '@/lib/api-client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ApplicationTabs } from '@/components/dashboard/application-tabs';
 import { AnalysisProgressTracker } from '@/components/dashboard/analysis-progress-tracker';
-import { isApplicationRunning } from '@/lib/application-status';
+import { isApplicationRunning, shouldPollForResult } from '@/lib/application-status';
 import { useApplicationRealtime } from '@/hooks/use-application-realtime';
+
+const RESULT_POLL_INTERVAL_MS = 4_000;
 
 export default function RecommendationsPage() {
   const params = useParams<{ id: string }>();
@@ -19,6 +21,12 @@ export default function RecommendationsPage() {
     queryKey: ['recommendations', id],
     queryFn: () => apiClient.getRecommendations(id),
     enabled: Boolean(id),
+    refetchInterval: (query) => {
+      const status = application?.status;
+      const hasRecommendations = Array.isArray(query.state.data) && query.state.data.length > 0;
+      const shouldRefreshWhilePending = !hasRecommendations && shouldPollForResult(status, application?.updatedAt);
+      return shouldRefreshWhilePending ? RESULT_POLL_INTERVAL_MS : false;
+    },
   });
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading recommendations...</p>;

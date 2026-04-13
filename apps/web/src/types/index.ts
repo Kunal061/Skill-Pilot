@@ -47,6 +47,7 @@ export interface ApplicationsQueryParams {
   page: number;
   pageSize: number;
   status?: ApplicationStatus;
+  skill?: string;
 }
 
 export interface PaginatedApplicationsResponse {

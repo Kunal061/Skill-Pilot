@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpenCheck, Compass, FolderKanban, Sparkles } from 'lucide-react';
+import { BookOpenCheck, Compass, FileText, FolderKanban, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function ApplicationTabs({ id }: { id: string }) {
@@ -10,6 +10,7 @@ export function ApplicationTabs({ id }: { id: string }) {
 
   const items = [
     { label: 'Status', href: `/dashboard/applications/${id}`, icon: FolderKanban },
+    { label: 'CV', href: `/dashboard/applications/${id}/cv`, icon: FileText },
     { label: 'Analysis', href: `/dashboard/applications/${id}/analysis`, icon: BookOpenCheck },
     { label: 'Roadmap', href: `/dashboard/applications/${id}/roadmap`, icon: Compass },
     { label: 'Recommendations', href: `/dashboard/applications/${id}/recommendations`, icon: Sparkles },

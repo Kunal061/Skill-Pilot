@@ -12,6 +12,7 @@ import {
   getProgressQuerySchema,
   type GetProgressQueryDto,
 } from './dto/get-progress-query.dto';
+import { listSkillsQuerySchema, type ListSkillsQueryDto } from './dto/list-skills-query.dto';
 
 @Controller('applications')
 @UseGuards(JwtAuthGuard)
@@ -35,10 +36,25 @@ export class ApplicationsController {
         page: query.page ?? 1,
         pageSize: query.pageSize ?? 10,
         status: query.status,
+        skill: query.skill,
       });
     }
 
-    return this.applicationsService.getUserApplications(user.id, query.status);
+    return this.applicationsService.getUserApplications(user.id, {
+      status: query.status,
+      skill: query.skill,
+    });
+  }
+
+  @Get('skills')
+  listSkills(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(listSkillsQuerySchema)) query: ListSkillsQueryDto,
+  ) {
+    return this.applicationsService.listSkillNamesForUser(user.id, {
+      q: query.q,
+      limit: query.limit,
+    });
   }
 
   @Get(':id')
