@@ -13,11 +13,19 @@ import {
   type GetProgressQueryDto,
 } from './dto/get-progress-query.dto';
 import { listSkillsQuerySchema, type ListSkillsQueryDto } from './dto/list-skills-query.dto';
+import {
+  roadmapTopicResourcesQuerySchema,
+  type RoadmapTopicResourcesQueryDto,
+} from './dto/roadmap-topic-resources-query.dto';
+import { RoadmapResourcesService } from '@/roadmap/roadmap-resources.service';
 
 @Controller('applications')
 @UseGuards(JwtAuthGuard)
 export class ApplicationsController {
-  constructor(private readonly applicationsService: ApplicationsService) {}
+  constructor(
+    private readonly applicationsService: ApplicationsService,
+    private readonly roadmapResourcesService: RoadmapResourcesService,
+  ) {}
 
   @Post()
   @UsePipes(new ZodValidationPipe(createApplicationSchema))
@@ -54,6 +62,24 @@ export class ApplicationsController {
     return this.applicationsService.listSkillNamesForUser(user.id, {
       q: query.q,
       limit: query.limit,
+    });
+  }
+
+  @Get(':id/roadmap/topics/:topicId/resources')
+  async getRoadmapTopicResources(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') applicationId: string,
+    @Param('topicId') topicId: string,
+    @Query(new ZodValidationPipe(roadmapTopicResourcesQuerySchema)) query: RoadmapTopicResourcesQueryDto,
+  ) {
+    await this.applicationsService.ensureOwnership(applicationId, user.id);
+
+    return this.roadmapResourcesService.getTopicResourcesForUser({
+      userId: user.id,
+      applicationId,
+      topicId,
+      order: query.order,
+      maxResults: query.maxResults,
     });
   }
 

@@ -113,6 +113,32 @@ export interface Roadmap {
   topics: RoadmapTopic[];
 }
 
+export interface YoutubeVideoResource {
+  id: string;
+  title: string;
+  channelTitle: string;
+  url: string;
+  thumbnailUrl?: string | null;
+  viewCount?: number | null;
+}
+
+export interface YoutubeSearchLink {
+  label: string;
+  url: string;
+}
+
+export interface RoadmapTopicResources {
+  topicId: string;
+  topicTitle: string;
+  actions: string[];
+  alsoSkills: string[];
+  youtube: {
+    videos: YoutubeVideoResource[];
+    searches: YoutubeSearchLink[];
+    source: 'api' | 'search_only';
+  };
+}
+
 export interface Recommendation {
   id: string;
   topicTitle: string;

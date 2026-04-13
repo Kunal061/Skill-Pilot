@@ -14,6 +14,9 @@ const envSchema = z.object({
   N8N_TRIGGER_TIMEOUT_MS: z.string().optional(),
   N8N_SHARED_SECRET: z.string().min(1),
   MOCK_N8N: z.enum(['true', 'false']).default('false'),
+  YOUTUBE_API_KEY: z.string().optional(),
+  YOUTUBE_CLIENT_ID: z.string().optional(),
+  YOUTUBE_CLIENT_SECRET: z.string().optional(),
   PORT: z.string().optional(),
 });
 

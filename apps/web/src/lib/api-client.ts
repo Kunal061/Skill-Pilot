@@ -10,6 +10,7 @@ import type {
   PaginatedApplicationsResponse,
   Recommendation,
   Roadmap,
+  RoadmapTopicResources,
 } from '@/types';
 
 const api = axios.create({
@@ -118,6 +119,18 @@ export const apiClient = {
 
   async getRoadmap(id: string) {
     const { data } = await api.get<Roadmap | null>(`/applications/${id}/roadmap`);
+    return data;
+  },
+
+  async getRoadmapTopicResources(
+    applicationId: string,
+    topicId: string,
+    options?: { order?: 'relevance' | 'viewCount' | 'rating'; maxResults?: number },
+  ) {
+    const { data } = await api.get<RoadmapTopicResources>(
+      `/applications/${applicationId}/roadmap/topics/${topicId}/resources`,
+      { params: options },
+    );
     return data;
   },
 
