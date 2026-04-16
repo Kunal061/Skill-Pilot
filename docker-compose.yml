@@ -8,9 +8,50 @@ services:
       POSTGRES_PASSWORD: skillpilot
       POSTGRES_DB: skillpilot
     ports:
-      - '5432:5432'
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skillpilot -d skillpilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    container_name: skillpilot-api
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://skillpilot:skillpilot@postgres:5432/skillpilot?schema=public
+      PORT: 3001
+      HOST: 0.0.0.0
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3001:3001"
+
+  web:
+    container_name: skillpilot-web
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:3001/api}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:3001/api}
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "3000:3000"
 
 volumes:
   postgres_data:
