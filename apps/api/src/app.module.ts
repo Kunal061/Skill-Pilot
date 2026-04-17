@@ -11,6 +11,7 @@ import { AnalysisModule } from './analysis/analysis.module';
 import { RoadmapModule } from './roadmap/roadmap.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
 import { validateEnv } from './config/env.validation';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { validateEnv } from './config/env.validation';
     AnalysisModule,
     RoadmapModule,
     RecommendationsModule,
+    HealthModule,
   ],
 })
 export class AppModule {}
